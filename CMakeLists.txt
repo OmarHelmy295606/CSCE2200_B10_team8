@@ -57,3 +57,8 @@ add_executable(test_BDDOrder
     tests/test_BDDOrder.cpp
     ${BDD_SOURCES}
 )
+
+add_executable(test_sift
+    tests/test_sift.cpp
+    ${BDD_SOURCES}
+)

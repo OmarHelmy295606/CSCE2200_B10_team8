@@ -1,5 +1,6 @@
 #include "../include/BDDEngine.h"
 #include "../include/BDDCount.h"
+#include "../include/ds/heap.hpp"
 
 bool operator==(const IteKey &a, const IteKey &b)
 {
@@ -23,8 +24,8 @@ int BDDEngine::cofactor(int x, int v, bool b) const
     return b ? store.getHigh(x) : store.getLow(x);
 }
 
-int BDDEngine::level(int id) const { return store.getVar(id); }
-int BDDEngine::varAtLevel(int level) const { return level; }
+int BDDEngine::level(int id) const { return store.level(id); }
+int BDDEngine::varAtLevel(int level) const { return store.varAtLevel(level); }
 
 void BDDEngine::dropStaleResults()
 {
@@ -243,4 +244,77 @@ void BDDEngine::writeDot(int root, const VarTable& vars, std::ostream& out) cons
     }
 
     out << "}\n";
+}
+
+// used in the max-heap inside sift so variables with more nodes are tried first
+struct SiftVar
+{
+    int var = 0;
+    int count = 0;
+
+    bool operator>(const SiftVar &other) const
+    {
+        if (count != other.count)
+            return count > other.count;
+        return var < other.var;
+    }
+};
+
+int BDDEngine::sift()
+{
+    int n = store.numVars();
+    if (n <= 1)
+        return store.liveNodes();
+
+    store.collectGarbage();
+
+    // push all variables into the max-heap by how many live nodes they have
+    heap<SiftVar> pq;
+    for (int v = 0; v < n; v++)
+        pq.push({v, store.nodesWithVar(v)});
+
+    while (!pq.empty())
+    {
+        int v = pq.pop().var;
+        int pos = store.levelOfVar(v);
+        int bestPos = pos;
+        int bestSize = store.liveNodes();
+
+        // move v down to the bottom level
+        while (pos < n - 1)
+        {
+            store.swapLevels(pos);
+            pos++;
+            int curSize = store.liveNodes();
+            if (curSize < bestSize)
+            {
+                bestSize = curSize;
+                bestPos = pos;
+            }
+        }
+
+        // move v up to the top level
+        while (pos > 0)
+        {
+            store.swapLevels(pos - 1);
+            pos--;
+            int curSize = store.liveNodes();
+            if (curSize < bestSize)
+            {
+                bestSize = curSize;
+                bestPos = pos;
+            }
+        }
+
+        // move v back to the best level we saw
+        while (pos < bestPos)
+        {
+            store.swapLevels(pos);
+            pos++;
+        }
+    }
+
+    computed.clear();
+    computedGeneration = store.generation();
+    return store.liveNodes();
 }

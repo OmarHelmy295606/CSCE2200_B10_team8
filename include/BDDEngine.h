@@ -65,6 +65,8 @@ public:
     long long cacheMisses();
     int cacheSize() const;
     void clearCache();
+    int sift();
+    
 };
 
 #endif
