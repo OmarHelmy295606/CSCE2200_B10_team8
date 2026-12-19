@@ -16,6 +16,7 @@ void printUsage()
     std::cout << "  bfm minimize \"<expression>\"                   minimize with Quine-McCluskey\n";
     std::cout << "  bfm minimize \"<expression>\" -d \"<dont cares>\" the rows where the second expression is 1 are dont cares\n";
     std::cout << "  bfm minimize -f <input-file>                  minimize a file of minterms (m), maxterms (M), dont cares (d)\n";
+    std::cout << "      add -exact at the end of a minimize command to also find the exact minimum covers (Petrick's method)\n";
     std::cout << "  bfm count \"<expression>\"                      count satisfying assignments\n";
     std::cout << "  bfm bdd \"<expression>\" [-dot <file>]          show BDD statistics and optionally save the diagram\n";
     std::cout << "\nExpression: variables are a letter with optional digits (A, x1).\n";
@@ -37,14 +38,58 @@ bool loadExpression(const std::string &text, VarTable &vars, Expression &express
     return true;
 }
 
-void minimizeAndPrint(BFM &function)
+void minimizeAndPrint(BFM &function, bool exact)
 {
     function.generatePrimeImplicants();
     function.generateEPIs();
     function.printInput();
     function.greedyCover();
+    if (exact)
+    {
+        function.row_col_dominance();
+        function.Petriks_Method();
+    }
     function.generateExpressions();
     function.printExpression();
+    if (exact)
+        function.printExactSolutions();
+}
+
+// checks a minimized expression against the input with BDDs:
+// they must be the same function on every row that is not a dont care
+bool sameOutsideDontCares(BDDEngine &engine, int input, int dont_cares, const std::string &result, VarTable &vars)
+{
+    Expression minimized;
+    if (!minimized.parse(result, vars))
+        return false;
+    int g = engine.fromExpression(minimized);
+
+    // input XOR result is 1 exactly where they differ; AND NOT dont cares keeps only the rows that matter
+    int difference = engine.bddAnd(engine.bddXor(input, g), engine.bddNot(dont_cares));
+    return difference == 0;
+}
+
+void printBDDCheck(BFM &function, const Expression &expression, const Expression &dont_care_expression,
+                   bool has_dont_cares, VarTable &vars, bool exact)
+{
+    BDDEngine engine(vars.size());
+    int input = engine.fromExpression(expression);
+    int dont_cares = has_dont_cares ? engine.fromExpression(dont_care_expression) : 0;
+
+    bool all_equivalent = sameOutsideDontCares(engine, input, dont_cares, function.getExpression(), vars);
+    if (exact)
+    {
+        for (int i = 0; i < function.exactSolutionsCount(); i++)
+        {
+            if (!sameOutsideDontCares(engine, input, dont_cares, function.getExactExpression(i), vars))
+                all_equivalent = false;
+        }
+    }
+
+    if (all_equivalent)
+        std::cout << "BDD check: the minimized expression is equivalent to the input" << std::endl;
+    else
+        std::cout << "BDD check: FAILED, the minimized expression is not equivalent to the input" << std::endl;
 }
 
 int runTableCommand(const std::string &text)
@@ -112,7 +157,7 @@ int runBDD(const std::string &text, const char *dotFile = nullptr)
     return 0;
 }
 
-int runMinimize(const std::string &text, const std::string &dont_cares)
+int runMinimize(const std::string &text, const std::string &dont_cares, bool exact)
 {
     // the two expressions share the variable table, so a name means the same variable in both
     VarTable vars;
@@ -135,18 +180,21 @@ int runMinimize(const std::string &text, const std::string &dont_cares)
 
     BFM function;
     function.loadTruthTable(table, dont_care_rows, names);
-    minimizeAndPrint(function);
+    minimizeAndPrint(function, exact);
+
+    // the two halves of the project check each other
+    printBDDCheck(function, expression, dont_care_expression, !dont_cares.empty(), vars, exact);
     return 0;
 }
 
-int runMinimizeFile(const std::string &inputfile)
+int runMinimizeFile(const std::string &inputfile, bool exact)
 {
     BFM function;
     if (!function.loadBF(inputfile))
     {
         return 1; // the error is printed already
     }
-    minimizeAndPrint(function);
+    minimizeAndPrint(function, exact);
     return 0;
 }
 
@@ -158,6 +206,14 @@ int main(int argc, char *argv[])
         return 1;
     }
     std::string command = argv[1];
+
+    // -exact can be added at the end of any minimize command
+    bool exact = false;
+    if (command == "minimize" && argc > 3 && std::string(argv[argc - 1]) == "-exact")
+    {
+        exact = true;
+        argc--;
+    }
 
     try
     {
@@ -174,13 +230,13 @@ int main(int argc, char *argv[])
             return runBDD(argv[2], argv[4]);
 
         if (command == "minimize" && argc == 4 && std::string(argv[2]) == "-f")
-            return runMinimizeFile(argv[3]);
+            return runMinimizeFile(argv[3], exact);
 
         if (command == "minimize" && argc == 3)
-            return runMinimize(argv[2], "");
+            return runMinimize(argv[2], "", exact);
 
         if (command == "minimize" && argc == 5 && std::string(argv[3]) == "-d")
-            return runMinimize(argv[2], argv[4]);
+            return runMinimize(argv[2], argv[4], exact);
     }
     catch (const std::exception &e)
     {
