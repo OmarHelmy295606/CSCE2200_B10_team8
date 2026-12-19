@@ -34,8 +34,13 @@ private:
     hashMap<IteKey, int> computed;
     long long hits;
     long long misses;
+    int computedGeneration;
 
     int cofactor(int x, int v, bool b) const;
+
+    int level(int id) const;
+    int varAtLevel(int level) const;
+    void dropStaleResults();
 
 public:
     BDDEngine(int numVars);
@@ -60,6 +65,8 @@ public:
     long long cacheMisses();
     int cacheSize() const;
     void clearCache();
+    int sift();
+    
 };
 
 #endif

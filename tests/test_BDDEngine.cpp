@@ -16,9 +16,35 @@ void check(bool ok, const string& name) {
     }
 }
 
+// reads a postfix string with one character per token (A is variable 0):
+//   A-Z variable, 0 1 constants, ' NOT, & AND, | OR, ^ XOR
+// so the engine is tested without depending on the parser
+vec<PostfixToken> parsePostfix(const string& text) {
+    vec<PostfixToken> out;
+    for (size_t i = 0; i < text.size(); i++) {
+        char c = text[i];
+        if (c >= 'A' && c <= 'Z') out.push_back(PostfixToken(PostfixToken::VAR, c - 'A'));
+        else if (c == '0' || c == '1') out.push_back(PostfixToken(PostfixToken::CONST, c - '0'));
+        else if (c == '\'') out.push_back(PostfixToken(PostfixToken::NOT));
+        else if (c == '&') out.push_back(PostfixToken(PostfixToken::AND));
+        else if (c == '|') out.push_back(PostfixToken(PostfixToken::OR));
+        else if (c == '^') out.push_back(PostfixToken(PostfixToken::XOR));
+        else throw invalid_argument("unknown character in the test postfix");
+    }
+    return out;
+}
+
+// the number of variables the postfix needs (the largest index + 1)
+int variablesUsed(const vec<PostfixToken>& p) {
+    int n = 0;
+    for (size_t i = 0; i < p.size(); i++)
+        if (p[i].kind == PostfixToken::VAR && p[i].value + 1 > n) n = p[i].value + 1;
+    return n;
+}
+
 // evaluates a postfix string on one row without any BDD (variable 0 is the MSB of the row)
 bool evalPostfix(const string& text, int n, int row) {
-    vec<PostfixToken> p = BDDEngine::parsePostfix(text);
+    vec<PostfixToken> p = parsePostfix(text);
     stack<bool> s;
     for (size_t i = 0; i < p.size(); i++) {
         PostfixToken t = p[i];
@@ -44,7 +70,15 @@ Bitset truthTableOf(const string& text, int n) {
 }
 
 int buildPostfix(BDDEngine& e, const string& text) {
-    return e.fromExpression(BDDEngine::parsePostfix(text));
+    return e.fromExpression(parsePostfix(text));
+}
+
+// true if the BDD gives the same value as the expression on every row
+bool sameOnAllRows(BDDEngine& e, int root, const string& text) {
+    int n = e.numVars();
+    for (int r = 0; r < (1 << n); r++)
+        if (e.storage().evaluate(root, r) != evalPostfix(text, n, r)) return false;
+    return true;
 }
 
 int rowOf(const vec<int>& a) {
@@ -98,8 +132,8 @@ int main() {
         int count = sizeof(exprs) / sizeof(exprs[0]);
         for (int i = 0; i < count; i++) {
             string s = exprs[i];
-            vec<PostfixToken> p = BDDEngine::parsePostfix(s);
-            int n = BDDEngine::variablesUsed(p);
+            vec<PostfixToken> p = parsePostfix(s);
+            int n = variablesUsed(p);
             BDDEngine e(n);
             int fromIte = e.fromExpression(p);
             int fromTable = e.storage().fromTruthTable(truthTableOf(s, n));
@@ -207,9 +241,85 @@ int main() {
         threw = false;
         try { buildPostfix(e, "AC&"); } catch (const invalid_argument&) { threw = true; }
         check(threw, "a variable past numVars is rejected");
-        threw = false;
-        try { BDDEngine::parsePostfix("A#B"); } catch (const invalid_argument&) { threw = true; }
-        check(threw, "an unknown character is rejected");
+    }
+
+    // ---------- expressions from the real parser ----------
+    {
+        VarTable vars;
+        Expression x, y, z;
+        check(x.parse("(A+B)'", vars) && y.parse("A'B'", vars) && z.parse("A^B", vars), "the expressions parse");
+        BDDEngine e(vars.size());
+        int f = e.fromExpression(x);
+        check(f == e.fromExpression(y), "(A+B)' and A'B' give the same node");
+        check(f != e.fromExpression(z), "(A+B)' and A^B give different nodes");
+        check(f == buildPostfix(e, "AB|'"), "the parser and the postfix tokens give the same node");
+    }
+
+    // ---------- garbage collection ----------
+    {
+        // the example of the design: AB + C makes 8 nodes and keeps 5
+        BDDEngine e(3);
+        int f = buildPostfix(e, "AB&C|");
+        e.storage().ref(f);
+        check(e.storage().liveNodes() == 8, "AB + C makes 8 nodes");
+        check(e.cacheSize() > 0, "building fills the computed table");
+        long long hits = e.cacheHits(), misses = e.cacheMisses();
+
+        check(e.storage().collectGarbage() == 3, "AB + C: 3 nodes are freed");
+        check(e.storage().liveNodes() == 5, "AB + C: 5 nodes are left");
+        check(sameOnAllRows(e, f, "AB&C|"), "the kept root is still AB + C after the collection");
+
+        check(buildPostfix(e, "AB&C|") == f, "building AB + C again gives the same root");
+        check(e.cacheMisses() > misses, "the old answers are not used after a collection");
+        check(e.cacheHits() >= hits, "the collection does not reset the counters");
+    }
+    {
+        // a collection that frees nothing keeps the computed table
+        BDDEngine e(2);
+        int a = e.storage().variable(0), b = e.storage().variable(1);
+        e.storage().ref(a);
+        e.storage().ref(b);
+        int f = e.bddAnd(a, b);
+        e.storage().ref(f);
+        check(e.storage().collectGarbage() == 0, "nothing is freed when every node is kept");
+        long long hits = e.cacheHits();
+        check(e.bddAnd(a, b) == f && e.cacheHits() == hits + 1, "then the computed table is still used");
+    }
+    {
+        // build, collect and build again: the freed ids are reused for other functions,
+        // so any old answer left in the computed table would give a wrong node here
+        const char* exprs[] = {
+            "AB&C|", "AB^C^D^", "AB|CD|&", "AB&AC&|BC&|", "CD&A'|", "AD^B'C&|",
+            "DC&B&A&", "AB|'CD&|", "BD^A&C|", "AB&CD&^"
+        };
+        int count = sizeof(exprs) / sizeof(exprs[0]);
+        BDDEngine e(4);
+        int kept = buildPostfix(e, "AC^B&D|");
+        e.storage().ref(kept);
+
+        bool rowsOk = true, rootsOk = true, keptOk = true, reused = false;
+        for (int round = 0; round < 5; round++) {
+            for (int i = 0; i < count; i++) {
+                int before = e.storage().size();
+                int f = buildPostfix(e, exprs[i]);
+                if (e.storage().generation() > 0 && e.storage().size() == before) reused = true;
+                e.storage().ref(f);
+                if (!sameOnAllRows(e, f, exprs[i])) rowsOk = false;
+                if (e.storage().fromTruthTable(truthTableOf(exprs[i], 4)) != f) rootsOk = false;
+                e.storage().deref(f);
+                e.storage().collectGarbage();
+                if (!sameOnAllRows(e, kept, "AC^B&D|")) keptOk = false;
+            }
+        }
+        check(rowsOk, "every function is right after many collections");
+        check(rootsOk, "ITE and fromTruthTable still give the same node after many collections");
+        check(keptOk, "the kept function never changes");
+        check(reused, "freed nodes are reused");
+        check(e.storage().liveNodes() == e.storage().countReachable(kept), "only the kept function is left");
+
+        e.storage().deref(kept);
+        e.storage().collectGarbage();
+        check(e.storage().liveNodes() == 2, "with no kept root only the terminals are left");
     }
 
     cout << passed << " passed, " << failed << " failed" << endl;

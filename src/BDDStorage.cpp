@@ -1,6 +1,6 @@
 #include "../include/ds/BDDStorage.hpp"
 #include "../include/ds/stack.hpp"
-#include <cmath>
+#include <cassert>
 
 BDDStorage::BDDStorage(int numVars): n(numVars)
 {
@@ -9,11 +9,20 @@ BDDStorage::BDDStorage(int numVars): n(numVars)
     refs.push_back(1);
     refs.push_back(1);
     gen = 0;
+    // at the start, variable i sits at level i
+    for(int i = 0; i < n; i++)
+    {
+        levelOf.push_back(i);
+        varAt.push_back(i);
+    }
 }
 
 int BDDStorage::mk(int v, int l, int h)
 {
     if(l == h) return l;
+    // children must sit at a deeper level than v
+    assert(v >= 0 && v < n);
+    assert(level(l) > levelOf[v] && level(h) > levelOf[v]);
 
     BDDNode node(v,l,h);
     int* id = uniqueTable.find(node);
@@ -82,22 +91,51 @@ int BDDStorage::numVars() const
     return n;
 }
 
+int BDDStorage::level(int id) const
+{
+    if(isTerminal(id)) return n;
+    return levelOf[nodes[id].var];
+}
+
+int BDDStorage::levelOfVar(int v) const
+{
+    return levelOf[v];
+}
+
+int BDDStorage::varAtLevel(int l) const
+{
+    return varAt[l];
+}
+
+int BDDStorage::nodesWithVar(int v) const
+{
+    int count = 0;
+    for(int i = 2; i < (int)nodes.size(); i++)
+    {
+        if(!isFree(i) && nodes[i].var == v)
+            count++;
+    }
+    return count;
+}
+
+int BDDStorage::fromTruthTableRec(const Bitset& tt, int lev, int row)
+{
+    if(lev == n)
+    {
+        if(tt.test(row)) return 1;
+        else return 0;
+    }
+
+    int v = varAt[lev];
+    int bit = 1 << (n - 1 - v);
+    int low = fromTruthTableRec(tt, lev + 1, row);
+    int high = fromTruthTableRec(tt, lev + 1, row | bit);
+    return mk(v, low, high);
+}
+
 int BDDStorage::fromTruthTable(const Bitset& tt)
 {
-    int rows = pow(2,n);
-    vec<int> level;
-    for(int i=0; i<rows; i++)
-        level.push_back(tt.test(i)? 1:0);
-
-    for(int v=n-1; v>=0; v--)
-    {
-        rows /=2;
-        for(int i=0; i<rows; i++)
-        {
-            level[i] = mk(v,level[i*2], level[i*2+1]);
-        }
-    }
-    return level[0];  //this is the id of the root 
+    return fromTruthTableRec(tt, 0, 0);
 }
 
 bool BDDStorage::evaluate(int root, int row) const
@@ -196,4 +234,71 @@ bool BDDStorage::isFree(int id) const
 int BDDStorage::liveNodes()const
 {
     return size()-freeList.size();
+}
+
+void BDDStorage::swapLevels(int l)
+{
+    if(l < 0 || l >= n - 1) return;
+
+    collectGarbage();
+
+    int x = varAt[l];
+    int y = varAt[l + 1];
+
+    // find all live x-nodes that point to a y-node
+    vec<int> xNodes;
+    for(int i = 2; i < size(); i++)
+    {
+        if(isFree(i) || nodes[i].var != x) continue;
+        int f0 = nodes[i].low;
+        int f1 = nodes[i].high;
+        bool hasY = (!isTerminal(f0) && nodes[f0].var == y) ||
+                    (!isTerminal(f1) && nodes[f1].var == y);
+        if(hasY) xNodes.push_back(i);
+    }
+
+    // swap x and y in the order arrays before calling mk
+    varAt[l] = y;
+    varAt[l + 1] = x;
+    levelOf[y] = l;
+    levelOf[x] = l + 1;
+
+    // rewrite each affected node in place so its id stays the same
+    for(size_t i = 0; i < xNodes.size(); i++)
+    {
+        int id = xNodes[i];
+        int f0 = nodes[id].low;
+        int f1 = nodes[id].high;
+
+        int f00 = f0;
+        int f01 = f0;
+        if(!isTerminal(f0) && nodes[f0].var == y)
+        {
+            f00 = nodes[f0].low;
+            f01 = nodes[f0].high;
+        }
+
+        int f10 = f1;
+        int f11 = f1;
+        if(!isTerminal(f1) && nodes[f1].var == y)
+        {
+            f10 = nodes[f1].low;
+            f11 = nodes[f1].high;
+        }
+
+        uniqueTable.erase(nodes[id]);
+
+        int newLow  = mk(x, f00, f10);
+        int newHigh = mk(x, f01, f11);
+
+        refs[newLow]++;
+        refs[newHigh]++;
+        refs[f0]--;
+        refs[f1]--;
+
+        nodes[id] = BDDNode(y, newLow, newHigh);
+        uniqueTable.insert(nodes[id], id);
+    }
+
+    collectGarbage();
 }

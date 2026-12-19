@@ -35,6 +35,10 @@ class BDDStorage
         vec<int> refs;        //the number of parents??
         stack<int> freeList;  //the nodes that become free after calling garbage collection
         int gen;
+        vec<int> levelOf; // which row each variable is currently at
+        vec<int> varAt;   // which variable is currently at each row
+  
+        int fromTruthTableRec(const Bitset& tt, int lev, int row);
     public:
         explicit BDDStorage(int numVars); 
         int mk(int var, int low, int high); 
@@ -47,6 +51,10 @@ class BDDStorage
         bool isTerminal(int id) const;
         int size() const; 
         int numVars() const;
+        int level(int id) const;
+        int levelOfVar(int v) const;
+        int varAtLevel(int l) const;
+        int nodesWithVar(int v) const;
 
         int fromTruthTable(const Bitset& tt);
         bool evaluate(int root, int row) const;
@@ -60,6 +68,7 @@ class BDDStorage
         int generation()const;
         bool isFree(int id) const;
         int liveNodes() const;
+        void swapLevels(int l);
 };
 
 #endif
