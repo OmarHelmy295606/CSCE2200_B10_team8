@@ -53,6 +53,58 @@ int expectedTerms(const string& path) {
     return terms;
 }
 
+// runs the exact cover after the greedy one
+bool minimizeFileExact(BFM& f, const string& path) {
+    if (!f.loadBF(path)) return false;
+    f.generatePrimeImplicants();
+    f.generateEPIs();
+    f.greedyCover();
+    f.row_col_dominance();
+    f.Petriks_Method();
+    f.generateExpressions();
+    return true;
+}
+
+// an expression with its spaces removed and its terms sorted, so the order of the terms does not matter
+string normalized(const string& expression) {
+    vec<string> terms;
+    string term;
+    for (size_t i = 0; i <= expression.size(); i++) {
+        if (i == expression.size() || expression[i] == '+') {
+            if (!term.empty()) terms.push_back(term);
+            term = "";
+        }
+        else if (expression[i] != ' ' && expression[i] != '\r') term += expression[i];
+    }
+    // insertion sort of the terms
+    for (size_t i = 1; i < terms.size(); i++) {
+        for (size_t j = i; j > 0 && terms[j] < terms[j - 1]; j--) {
+            string temp = terms[j];
+            terms[j] = terms[j - 1];
+            terms[j - 1] = temp;
+        }
+    }
+    string result;
+    for (size_t i = 0; i < terms.size(); i++) result += (i > 0 ? "+" : "") + terms[i];
+    return result;
+}
+
+// true if the exact solutions are exactly the lines of the expected file (in any order)
+bool matchesExpectedFile(BFM& f, const string& path) {
+    ifstream in(path);
+    string line;
+    int lines = 0;
+    while (getline(in, line)) {
+        if (normalized(line).empty()) continue;
+        lines++;
+        bool found = false;
+        for (int i = 0; i < f.exactSolutionsCount(); i++)
+            if (normalized(f.getExactExpression(i)) == normalized(line)) found = true;
+        if (!found) return false;
+    }
+    return lines == f.exactSolutionsCount();
+}
+
 int main(int argc, char* argv[]) {
     string cases = (argc > 1) ? argv[1] : "TestCasesQM";
 
@@ -125,6 +177,31 @@ int main(int argc, char* argv[]) {
     // the same object can load a file after a table
     check(minimizeFile(n, cases + "/valid/09_maxterm_conversion.txt") && n.solutionSize() == 2,
           "table: a BFM can load a file after a table");
+
+    // the exact cover (Petrick's method) gives exactly the expected solutions of every valid file
+    for (int i = 0; i < 14; i++) {
+        string name = valid[i];
+        BFM f;
+        check(minimizeFileExact(f, cases + "/valid/" + name + ".txt"), name + ": loaded for the exact cover");
+        check(!f.exactSearchIncomplete(), name + ": the exact search finished");
+        check(matchesExpectedFile(f, cases + "/expected/" + name + ".txt"), name + ": Petrick gives the expected solutions");
+        check(f.exactSolutionSize() < f.solutionSize() ||
+              (f.exactSolutionSize() == f.solutionSize() && f.exactSolutionLiterals() <= f.solutionLiterals()),
+              name + ": the exact cover is not worse than the greedy cover");
+    }
+
+    // the cyclic function has 2 exact covers
+    BFM cyclicExact;
+    minimizeFileExact(cyclicExact, cases + "/valid/13_petrick_cyclic_two_solutions.txt");
+    check(cyclicExact.exactSolutionsCount() == 2, "13: Petrick finds the 2 minimal covers");
+    check(cyclicExact.exactSolutionSize() == 3 && cyclicExact.exactSolutionLiterals() == 6, "13: each has 3 terms and 6 literals");
+
+    // the greedy example: the exact cover beats greedy
+    BFM greedyExact;
+    minimizeFileExact(greedyExact, cases + "/greedy/01_greedy_not_minimal.txt");
+    check(greedyExact.solutionSize() == 5, "greedy example: greedy takes 5 terms");
+    check(greedyExact.exactSolutionSize() == 4 && greedyExact.exactSolutionLiterals() == 9,
+          "greedy example: the exact cover has 4 terms and 9 literals");
 
     // invalid files are rejected
     const char* invalid[] = {
