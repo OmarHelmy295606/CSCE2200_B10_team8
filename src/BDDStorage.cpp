@@ -6,6 +6,9 @@ BDDStorage::BDDStorage(int numVars): n(numVars)
 {
     nodes.push_back({n, 0, 0});
     nodes.push_back({n, 1, 1});
+    refs.push_back(1);
+    refs.push_back(1);
+    gen = 0;
 }
 
 int BDDStorage::mk(int v, int l, int h)
@@ -17,9 +20,23 @@ int BDDStorage::mk(int v, int l, int h)
 
     if(!id)
     {
-        int nid = nodes.size();
-        nodes.push_back(node);
+        int nid;
+        if(freeList.empty())
+        {
+            nid = nodes.size();
+            nodes.push_back(node);
+            refs.push_back(0);
+        }
+        else
+        {
+            nid = freeList.top();
+            nodes[nid] = node;
+            freeList.pop();
+            refs[nid] = 0;
+        }
         uniqueTable.insert(node, nid);
+        refs[l]++;
+        refs[h]++;
         return nid;
     }
     return *id;
@@ -88,7 +105,7 @@ bool BDDStorage::evaluate(int root, int row) const
     while(!isTerminal(root))
     {
         int var = nodes[root].var;
-        int next = (row >> n-1-var) &1;
+        int next = (row >> (n-1-var)) &1;
         root = (next)? nodes[root].high: nodes[root].low;
     }
     return root==1;
@@ -123,3 +140,60 @@ int BDDStorage::countReachable(int root) const
     return count;
 }
 
+void BDDStorage::ref(int id)
+{
+    refs[id]++;
+}
+void BDDStorage::deref(int id)
+{
+    refs[id]--;
+}
+int BDDStorage::refCount(int id) const
+{
+    return refs[id];
+}
+
+int BDDStorage::collectGarbage()
+{
+    stack<int> dead;
+
+    for(int i=2; i<nodes.size(); i++)
+    {
+        if(refs[i]==0 && nodes[i].var != -1)
+            dead.push(i);
+    }
+
+    int freeNodes = 0;
+    while(!dead.empty())
+    {
+        int id = dead.top();
+        dead.pop();
+
+        uniqueTable.erase(nodes[id]);
+
+        refs[nodes[id].low]--;
+        if(refs[nodes[id].low] ==0 && nodes[id].low >1) dead.push(nodes[id].low);
+        refs[nodes[id].high]--;
+        if(refs[nodes[id].high] ==0 && nodes[id].high >1) dead.push(nodes[id].high);
+
+        nodes[id].var = -1;
+        freeNodes++;
+        freeList.push(id);
+    }
+
+    if(freeNodes>0) gen++;
+    return freeNodes;
+}
+
+int BDDStorage::generation() const
+{
+    return gen;
+}
+bool BDDStorage::isFree(int id) const
+{
+    return (nodes[id].var == -1);
+}
+int BDDStorage::liveNodes()const
+{
+    return size()-freeList.size();
+}

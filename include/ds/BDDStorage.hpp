@@ -4,6 +4,8 @@
 #include "../ds_Bitset.h"
 #include "vec.hpp"
 #include "hashMap.hpp"
+#include "stack.hpp"
+
 
 struct BDDNode
 {
@@ -11,7 +13,7 @@ struct BDDNode
 
 
      BDDNode(int v=0, int l=0, int h=0): var(v), low(l), high(h){}
-     bool operator==(const BDDNode& key)
+     bool operator==(const BDDNode& key) const
      {
         return (var == key.var && low == key.low && high == key.high);
      }
@@ -30,6 +32,9 @@ class BDDStorage
         vec<BDDNode> nodes;
         hashMap<BDDNode, int> uniqueTable;
         int n; //numVariables
+        vec<int> refs;        //the number of parents??
+        stack<int> freeList;  //the nodes that become free after calling garbage collection
+        int gen;
     public:
         explicit BDDStorage(int numVars); 
         int mk(int var, int low, int high); 
@@ -46,6 +51,15 @@ class BDDStorage
         int fromTruthTable(const Bitset& tt);
         bool evaluate(int root, int row) const;
         int countReachable(int root) const; 
+
+        void ref(int id);
+        void deref(int id);
+        int refCount(int id) const;
+
+        int collectGarbage();
+        int generation()const;
+        bool isFree(int id) const;
+        int liveNodes() const;
 };
 
 #endif
