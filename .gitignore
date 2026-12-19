@@ -6,3 +6,6 @@ tests/test_expression
 tests/test_bfm
 *.exe
 build/
+# Generated BDD diagrams
+*.dot
+*.png
