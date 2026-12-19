@@ -48,6 +48,11 @@ add_executable(test_BDDCount
     src/ds_Bitset.cpp
 )
 
+add_executable(test_BDDEngine
+    tests/test_BDDEngine.cpp
+    ${BDD_SOURCES}
+)
+
 add_executable(test_BDDOrder
     tests/test_BDDOrder.cpp
     ${BDD_SOURCES}

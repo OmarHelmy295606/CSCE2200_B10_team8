@@ -14,13 +14,24 @@ unsigned int hashOf(const IteKey &k)
     return h;
 }
 
-BDDEngine::BDDEngine(int numVars) : store(numVars), hits(0), misses(0) {}
+BDDEngine::BDDEngine(int numVars) : store(numVars), hits(0), misses(0), computedGeneration(0) {}
 
 int BDDEngine::cofactor(int x, int v, bool b) const
 {
     if (store.isTerminal(x) || store.getVar(x) != v)
         return x;
     return b ? store.getHigh(x) : store.getLow(x);
+}
+
+int BDDEngine::level(int id) const { return store.getVar(id); }
+int BDDEngine::varAtLevel(int level) const { return level; }
+
+void BDDEngine::dropStaleResults()
+{
+    if (computedGeneration == store.generation())
+        return;
+    computed.clear();
+    computedGeneration = store.generation();
 }
 
 int BDDEngine::ite(int f, int g, int h)
@@ -35,6 +46,8 @@ int BDDEngine::ite(int f, int g, int h)
     if (g == 1 && h == 0)
         return f;
 
+    dropStaleResults();
+
     IteKey key(f, g, h);
     int *found = computed.find(key);
     if (found)
@@ -44,12 +57,13 @@ int BDDEngine::ite(int f, int g, int h)
     }
     misses++;
 
-    // the top variable is the smallest one of the three (terminals have var = n, so they never win)
-    int v = store.getVar(f);
-    if (store.getVar(g) < v)
-        v = store.getVar(g);
-    if (store.getVar(h) < v)
-        v = store.getVar(h);
+
+    int top = level(f);
+    if (level(g) < top)
+        top = level(g);
+    if (level(h) < top)
+        top = level(h);
+    int v = varAtLevel(top);
 
     int t = ite(cofactor(f, v, true), cofactor(g, v, true), cofactor(h, v, true));
     int e = ite(cofactor(f, v, false), cofactor(g, v, false), cofactor(h, v, false));

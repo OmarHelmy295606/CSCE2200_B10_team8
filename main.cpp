@@ -24,6 +24,8 @@ void printUsage()
 
     std::cout << "      list every variable exactly once in -order, from top to bottom\n";
 
+    std::cout << "  bfm equiv \"<expression1>\" \"<expression2>\"    check if two expressions are the same function\n";
+
     std::cout << "  bfm order-exp <n>    compare interleaved and grouped orders for 1 to n pairs (max "
               << MAX_PAIRS << ")\n";
 
@@ -128,6 +130,59 @@ int runCount(const std::string &text)
     return 0;
 }
 
+
+void collectAndPrint(BDDEngine &engine)
+{
+    int made = engine.storage().liveNodes();
+    int freed = engine.storage().collectGarbage();
+    std::cout << "Garbage collection: made " << made << ", freed " << freed
+              << ", " << engine.storage().liveNodes() << " left\n";
+}
+
+int runEquiv(const std::string &text1, const std::string &text2)
+{
+    VarTable vars;
+    Expression expression1, expression2;
+    if (!loadExpression(text1, vars, expression1, MAX_BDD_VARIABLES))
+        return 1;
+    if (!loadExpression(text2, vars, expression2, MAX_BDD_VARIABLES))
+        return 1;
+
+    BDDEngine engine(vars.size());
+    int f = engine.fromExpression(expression1);
+    engine.storage().ref(f);
+    int g = engine.fromExpression(expression2);
+    engine.storage().ref(g);
+
+    if (engine.equivalent(f, g))
+    {
+        std::cout << "EQUIVALENT\n";
+    }
+    else
+    {
+        std::cout << "NOT EQUIVALENT\n";
+
+        // f XOR g is 1 exactly on the inputs where they differ
+        vec<int> input;
+        engine.findOne(engine.bddXor(f, g), input);
+
+        int row = 0;
+        std::cout << "They differ at:";
+        for (int i = 0; i < vars.size(); i++)
+        {
+            std::cout << " " << vars.name(i) << "=" << input[i];
+            row = (row << 1) | input[i];
+        }
+        if (vars.size() == 0)
+            std::cout << " every input";
+        std::cout << " (first = " << engine.storage().evaluate(f, row)
+                  << ", second = " << engine.storage().evaluate(g, row) << ")\n";
+    }
+
+    collectAndPrint(engine);
+    return 0;
+}
+
 int runBDD(int argc, char *argv[])
 {
     const char *order = nullptr;
@@ -165,11 +220,13 @@ int runBDD(int argc, char *argv[])
 
     BDDEngine engine(vars.size());
     int root = engine.fromExpression(expression);
+    engine.storage().ref(root);
 
     std::cout << "Reachable nodes: " << engine.storage().countReachable(root) << '\n';
     std::cout << "Stored nodes: " << engine.storage().size() << '\n';
     std::cout << "Cache hits: " << engine.cacheHits()
               << ", misses: " << engine.cacheMisses() << '\n';
+    collectAndPrint(engine);
 
     if (dotFile == nullptr)
         return 0;
@@ -260,6 +317,9 @@ int main(int argc, char *argv[])
 
         if (command == "bdd" && argc >= 3)
             return runBDD(argc, argv);
+
+        if (command == "equiv" && argc == 4)
+            return runEquiv(argv[2], argv[3]);
 
         if (command == "order-exp" && argc == 3)
         {
