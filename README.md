@@ -5,7 +5,7 @@ CSCE 2200, Project B10, Team 8
 A command line program that simplifies a Boolean function and then proves that the simplified function is still the same one.
 
 - **Minimizer:** Quine-McCluskey with a greedy cover, and Petrick's method for the exact minimum.
-- **BDD engine:** builds the Reduced Ordered Binary Decision Diagram of an expression, checks if two expressions are the same function, counts satisfying assignments and exports the diagram as a Graphviz picture.
+- **BDD engine:** builds the Reduced Ordered Binary Decision Diagram of an expression, checks if two expressions are the same function, counts satisfying assignments, shrinks the diagram with sifting and exports it as a Graphviz picture.
 - **Ordering experiment:** shows how the order of the variables changes the size of a BDD from linear to exponential.
 
 The dynamic array, stack, heap, hash map, bitset and BDD storage are all written by us. No STL container is used.
@@ -31,7 +31,8 @@ cmake --build build
 | `./build/bfm count "AB+C"` | counts the satisfying assignments |
 | `./build/bfm bdd "AB+C"` | prints the number of nodes of the BDD |
 | `./build/bfm bdd "AB+C" -order C,A,B -dot out.dot` | chooses the variable order and writes the diagram |
-| `./build/bfm order-exp 10` | compares two variable orders on x1y1 + ... + xnyn, for n = 1 to 10 |
+| `./build/bfm bdd "x1y1+x2y2+x3y3" -order x1,x2,x3,y1,y2,y3 -sift` | runs dynamic variable reordering (sifting) and prints the size and order before and after |
+| `./build/bfm order-exp 10` | compares interleaved, grouped, and sifted variable orders on x1y1 + ... + xnyn, for n = 1 to 10 |
 
 Add `-exact` at the end of any `minimize` command to also find the exact minimum covers.
 
