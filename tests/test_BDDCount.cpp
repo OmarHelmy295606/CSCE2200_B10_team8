@@ -72,7 +72,24 @@ int main() {
     check(satCount(store, aAndCRoot) ==
               static_cast<unsigned long long>(aAndC.count()),
           "A AND C matches Bitset::count");
+    // check that satCount stays the same after swapping levels
+    store.ref(aRoot);
+    store.ref(cRoot);
+    store.ref(aAndCRoot);
 
+    store.swapLevels(1);
+    store.swapLevels(0);
+
+    check(satCount(store, falseRoot) == 0,
+          "constant false still counts 0 after swaps");
+    check(satCount(store, trueRoot) == 16,
+          "constant true still counts 16 after swaps");
+    check(satCount(store, aRoot) == 8,
+          "A still counts 8 after swaps");
+    check(satCount(store, cRoot) == 8,
+          "C still counts 8 after swaps");
+    check(satCount(store, aAndCRoot) == 4,
+          "A AND C still counts 4 after swaps");
     std::cout << passed << " passed, " << failed << " failed" << std::endl;
     return failed == 0 ? 0 : 1;
 }

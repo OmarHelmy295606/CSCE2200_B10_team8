@@ -146,15 +146,16 @@ int main()
 
     for (int n = 1; n <= 15; n++)
     {
-        int pairs, interleaved, grouped;
+        int pairs, interleaved, grouped, sifted;
         double time1, time2;
 
         check(
-            (rows >> pairs >> interleaved >> grouped
+            (rows >> pairs >> interleaved >> grouped >> sifted
                   >> time1 >> time2)
             && pairs == n
             && interleaved == 2 * n + 2
             && grouped == (1 << (n + 1))
+            && sifted == interleaved
             && time1 >= 0
             && time2 >= 0,
             "experiment for n=" + std::to_string(n)

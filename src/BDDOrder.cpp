@@ -82,11 +82,13 @@ void parseBDDExpression(const std::string &text,
 struct BuildResult
 {
     int nodes;
+    int siftedNodes;
     double microseconds;
 };
 
 static BuildResult measureBuild(const std::string &text,
-                                const char *order)
+                                const char *order,
+                                bool runSift)
 {
     VarTable vars;
     Expression expression;
@@ -104,8 +106,18 @@ static BuildResult measureBuild(const std::string &text,
     std::chrono::duration<double, std::micro> elapsed =
         end - start;
 
+    int originalNodes = engine.storage().countReachable(root);
+    int siftedNodes = originalNodes;
+
+    if (runSift)
+    {
+        engine.storage().ref(root);
+        siftedNodes = engine.sift();
+    }
+
     return {
-        engine.storage().countReachable(root),
+        originalNodes,
+        siftedNodes,
         elapsed.count()
     };
 }
@@ -117,7 +129,7 @@ void runOrderExperiment(int maxPairs, std::ostream &out)
             "order-exp expects a pair count from 1 to "
             + std::to_string(MAX_PAIRS));
 
-    out << " n   Interleaved   Grouped   Interleaved(us)"
+    out << " n   Interleaved   Grouped   Sifted   Interleaved(us)"
         << "   Grouped(us)\n";
 
     std::string text, xs, ys;
@@ -142,14 +154,15 @@ void runOrderExperiment(int maxPairs, std::ostream &out)
         std::string groupedOrder = xs + "," + ys;
 
         BuildResult interleaved =
-            measureBuild(text, nullptr);
+            measureBuild(text, nullptr, false);
 
         BuildResult grouped =
-            measureBuild(text, groupedOrder.c_str());
+            measureBuild(text, groupedOrder.c_str(), true);
 
         out << std::setw(2) << n
             << std::setw(14) << interleaved.nodes
             << std::setw(10) << grouped.nodes
+            << std::setw(9) << grouped.siftedNodes
             << std::setw(18) << interleaved.microseconds
             << std::setw(14) << grouped.microseconds
             << '\n';

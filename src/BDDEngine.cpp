@@ -207,8 +207,8 @@ void BDDEngine::writeDot(int root, const VarTable& vars, std::ostream& out) cons
 
     while (!pending.empty()) {
         int id = pending.pop();
-        int level = store.getVar(id);
-        levels[level].push_back(id);
+        int lev = store.level(id);
+        levels[lev].push_back(id);
 
         if (store.isTerminal(id)) {
             out << "  n" << id << " [label=\"" << id << "\", shape=box];\n";
@@ -218,7 +218,7 @@ void BDDEngine::writeDot(int root, const VarTable& vars, std::ostream& out) cons
         int low = store.getLow(id);
         int high = store.getHigh(id);
 
-        out << "  n" << id << " [label=\"" << vars.name(level) << "\"];\n";
+        out << "  n" << id << " [label=\"" << vars.name(store.getVar(id)) << "\"];\n";
         out << "  n" << id << " -> n" << low  << " [style=dashed];\n";
         out << "  n" << id << " -> n" << high << " [style=solid];\n";
 

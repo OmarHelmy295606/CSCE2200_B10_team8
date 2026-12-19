@@ -20,8 +20,7 @@ void printUsage()
     std::cout << "      add -exact at the end of a minimize command to also find the exact minimum covers (Petrick's method)\n";
     std::cout << "  bfm count \"<expression>\"                      count satisfying assignments\n";
 
-    std::cout << "  bfm bdd \"<expression>\" [-order A,B,C] [-dot <file>]  show BDD statistics\n";
-
+    std::cout << "  bfm bdd \"<expression>\" [-order A,B,C] [-sift] [-dot <file>]  show BDD statistics\n";
     std::cout << "      list every variable exactly once in -order, from top to bottom\n";
 
     std::cout << "  bfm equiv \"<expression1>\" \"<expression2>\"    check if two expressions are the same function\n";
@@ -183,14 +182,34 @@ int runEquiv(const std::string &text1, const std::string &text2)
     return 0;
 }
 
+void printVarOrder(const BDDStorage &store, const VarTable &vars)
+{
+    for (int l = 0; l < store.numVars(); l++)
+    {
+        if (l > 0)
+            std::cout << ",";
+        std::cout << vars.name(store.varAtLevel(l));
+    }
+}
+
 int runBDD(int argc, char *argv[])
 {
     const char *order = nullptr;
     const char *dotFile = nullptr;
+    bool doSift = false;
 
-    for (int i = 3; i < argc; i += 2)
+    for (int i = 3; i < argc; i++)
     {
         std::string option = argv[i];
+
+        if (option == "-sift")
+        {
+            if (doSift)
+                throw std::invalid_argument(
+                    "duplicate option: -sift");
+            doSift = true;
+            continue;
+        }
 
         if (option != "-order" && option != "-dot")
             throw std::invalid_argument(
@@ -198,7 +217,8 @@ int runBDD(int argc, char *argv[])
 
         if (i + 1 >= argc || !argv[i + 1][0] ||
             std::string(argv[i + 1]) == "-dot" ||
-            std::string(argv[i + 1]) == "-order")
+            std::string(argv[i + 1]) == "-order" ||
+            std::string(argv[i + 1]) == "-sift")
             throw std::invalid_argument(
                 "missing value for " + option);
 
@@ -211,6 +231,7 @@ int runBDD(int argc, char *argv[])
             order = argv[i + 1];
         else
             dotFile = argv[i + 1];
+        i++;
     }
 
     VarTable vars;
@@ -227,6 +248,19 @@ int runBDD(int argc, char *argv[])
     std::cout << "Cache hits: " << engine.cacheHits()
               << ", misses: " << engine.cacheMisses() << '\n';
     collectAndPrint(engine);
+
+    if (doSift)
+    {
+        int beforeNodes = engine.storage().liveNodes();
+        std::cout << "Before sift: " << beforeNodes << " nodes, order: ";
+        printVarOrder(engine.storage(), vars);
+        std::cout << '\n';
+
+        int afterNodes = engine.sift();
+        std::cout << "After sift: " << afterNodes << " nodes, order: ";
+        printVarOrder(engine.storage(), vars);
+        std::cout << '\n';
+    }
 
     if (dotFile == nullptr)
         return 0;

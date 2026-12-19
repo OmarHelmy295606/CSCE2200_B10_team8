@@ -11,8 +11,8 @@ private:
         unsigned long long* saved = memo.find(node);
         if (saved)
             return *saved;
-
-        int variable = store.getVar(node);
+        
+        int variable = store.level(node);
         int nextVariable = variable + 1;
 
         unsigned long long lowCount =
@@ -35,7 +35,7 @@ private:
             return 1ULL << (numVars - nextVariable);
         }
 
-        int childVariable = store.getVar(child);
+        int childVariable = store.level(child);
         int skippedVariables = childVariable - nextVariable;
 
         // each skipped variable can be either 0 or 1, so each doubles the count
@@ -50,7 +50,7 @@ public:
         if (store.isTerminal(root))
             return root == 0 ? 0 : (1ULL << numVars);
 
-        int rootVariable = store.getVar(root);
+        int rootVariable = store.level(root);
 
         // variables before the root are absent from the reduced BDD
         return (1ULL << rootVariable) * countNode(root);
