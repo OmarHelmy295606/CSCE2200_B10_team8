@@ -1,0 +1,147 @@
+/* Boolean Function Minimizer: style.css
+   Palette
+   paper   #EEF2F4   page background
+   panel   #FFFFFF   input and result surfaces
+   ink     #14212B   text
+   rule    #B9C6CE   borders and grid lines
+   muted   #5B6B76   secondary text
+   accent  #1F4FD8   primary action and focus
+*/
+
+:root {
+  --paper: #eef2f4;
+  --panel: #ffffff;
+  --ink: #14212b;
+  --rule: #b9c6ce;
+  --muted: #5b6b76;
+  --accent: #1f4fd8;
+  --accent-dark: #173ba3;
+
+  --mono: Consolas, "Cascadia Mono", "SF Mono", Menlo, "Courier New", monospace;
+  --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+*{
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 3rem 1.25rem 4rem;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: var(--paper);
+ 
+  background-image:
+    linear-gradient(to right, rgba(185, 198, 206, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(185, 198, 206, 0.35) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+
+h1 {
+  margin: 0 0 2rem;
+  font-family: var(--serif);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+input {
+  display: block;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  font-family: var(--mono);
+  font-size: 1.4rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 4px 4px 0 var(--rule);
+}
+
+input::placeholder {
+  color: #8796a0;
+}
+
+
+
+/* ---------- buttons ---------- */
+
+#actions
+{
+    display: flex;
+    flex-wrap:wrap;
+    gap: 1.25rem 2rem;
+    margin-top: 1.5rem;
+    justify-content: center;
+}
+
+button {
+  padding: 0.65rem 1.1rem;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+
+button:hover {
+  background: var(--ink);
+  color: var(--panel);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+
+button:disabled {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--rule);
+  cursor: not-allowed;
+}
+
+/* ---------- results ---------- */
+
+#result {
+  margin: 2rem 0 0;
+  padding: 1.1rem 1.25rem;
+  min-height: 9rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.98rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  background: var(--panel);
+  border: 2px solid var(--rule);
+  border-left: 6px solid var(--accent);
+  border-radius: 4px;
+}
+
+
+#diagram {
+  margin-top: 1.5rem;
+  overflow-x: auto;
+  
+  display: flex;
+  justify-content: center;
+  background-color: white;
+}

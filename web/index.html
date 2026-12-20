@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+    <head>
+
+        <link rel="stylesheet" href="style.css">
+        <title>Boolean Function Minimizer</title>
+    </head>
+
+    <body>
+        <h1>Boolean Function Minimizer</h1>
+
+        <label for="function">Enter a boolean function:</label>
+        <input type = "text" id="function" placeholder="AB + C'D">
+
+        <div id="actions">
+        <button data-command="minimize" >Minimize</button>
+        <button data-command="table" >Truth table</button>
+        <button data-command="bdd" >Build BDD</button>
+        <button data-command="dot" >Draw BDD</button>
+        <button data-command="count">Count</button>
+        </div>
+
+        <pre id="result">Enter a function, then choose an action.</pre>
+
+        <div id="diagram"></div>
+
+        <script src="https://cdn.jsdelivr.net/npm/@viz-js/viz@3.2.4/lib/viz-standalone.js"></script>
+        <script src="app.js"></script>
+  
+    </body>
+</html>
