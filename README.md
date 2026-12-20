@@ -46,12 +46,12 @@ dot -Tpng out.dot -o out.png
 
 | Operation | How to write it |
 |---|---|
-| NOT | `!A` or `A'` |
-| AND | `AB` or `A*B` |
+| NOT | `!A`, `~A`, or `A'` |
+| AND | `AB`, `A*B`, `A&B`, or `A.B` |
 | XOR | `A^B` |
-| OR | `A+B` |
+| OR | `A+B` or `A\|B` |
 
-A variable is one letter with optional digits, like `A` or `x1`. Parentheses are allowed.
+A variable is one letter with optional digits, like `A` or `x1` (case-sensitive). Constants `0` and `1` and parentheses `(...)` are allowed. Precedence is `NOT > AND > XOR > OR`.
 
 ### Input file for `minimize -f`
 

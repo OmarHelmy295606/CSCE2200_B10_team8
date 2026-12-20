@@ -42,7 +42,7 @@ Variable `0` is the most significant bit in truth-table row numbers and starts a
 | NOT | `!`, `~` (prefix), `'` (postfix) | 4 (highest) |
 | AND | `*`, `&`, `.`, or implicit (`AB`, `A'C`, `A(B+C)`) | 3 |
 | XOR | `^` | 2 |
-| OR | `+`, `|` | 1 (lowest) |
+| OR | `+`, `\|` | 1 (lowest) |
 
 Whenever a token that ends an operand (variable, constant, `)`, or `'`) is immediately followed by a token that starts an operand (variable, constant, `(`, or prefix `!`/`~`), `tokenize` inserts an implicit `TOK_AND` token between them.
 
